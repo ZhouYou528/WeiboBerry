@@ -1,0 +1,34 @@
+MIDlet-Name: WeiboBerry
+MIDlet-Version: 0.1.3
+MIDlet-Vendor: BiliBerry Lab
+MIDlet-Jar-URL: WeiboBerry.jar
+MIDlet-Jar-Size: 0
+MIDlet-Description: BlackBerry OS 7.1 application
+MicroEdition-Profile: MIDP-2.0
+MicroEdition-Configuration: CLDC-1.1
+MIDlet-1: WeiboBerry,icon.png,
+RIM-MIDlet-Icon-Count-1: 1
+RIM-MIDlet-Flags-1: 0
+Manifest-Version: 1.0
+RIM-COD-URL: WeiboBerry.cod
+RIM-COD-Size: 71660
+RIM-COD-Creation-Time: 1798569140
+RIM-COD-Module-Name: WeiboBerry
+RIM-COD-Module-Dependencies: net_rim_cldc,net_rim_json_org
+RIM-COD-SHA1: b1 dd b3 65 00 c3 5d 7b 41 e9 b7 f2 12 d2 df 75 e8 22 39 4d
+RIM-COD-URL-1: WeiboBerry-1.cod
+RIM-COD-Size-1: 86780
+RIM-COD-SHA1-1: 7d fe 9b 6b 53 2d 83 8e 86 4c 99 a8 31 d4 01 8c 7a e7 6c 94
+RIM-COD-URL-2: WeiboBerry-2.cod
+RIM-COD-Size-2: 91192
+RIM-COD-SHA1-2: 10 22 bc 65 e0 f6 e0 01 92 64 f3 a0 bf 8c c4 56 54 68 01 7e
+RIM-COD-URL-3: WeiboBerry-3.cod
+RIM-COD-Size-3: 81488
+RIM-COD-SHA1-3: e2 b9 fb 18 3f 21 44 a5 ca 64 56 7c af a8 f6 4e 5c 55 4e b9
+RIM-COD-URL-4: WeiboBerry-4.cod
+RIM-COD-Size-4: 84448
+RIM-COD-SHA1-4: bd eb 61 6e 0b c2 7e f7 74 e1 4f f3 9b 6e 8c a3 ce fe 14 48
+RIM-COD-URL-5: WeiboBerry-5.cod
+RIM-COD-Size-5: 16504
+RIM-COD-SHA1-5: 4c 91 c4 15 3e 85 1b 98 15 45 1c 0f c7 7e 66 a9 90 f4 1d 78
+RIM-MIDlet-Icon-1-1: icon.png
