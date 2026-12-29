@@ -1,0 +1,4 @@
+*.jad -text
+*.cod binary
+/latest.txt text eol=lf
+/v*/changes.txt text eol=lf
