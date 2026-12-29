@@ -1,0 +1,14 @@
+/build/
+/ota/
+*.cod
+*.jad
+/latest.txt
+/local-secrets/
+*.key
+*.pair
+*.pem
+*.debug
+*.bar
+__pycache__/
+.DS_Store
+/WeiboBerry.pins
