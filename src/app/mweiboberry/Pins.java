@@ -18,9 +18,29 @@ final class Pins {
     static boolean leaf(String host,byte[] der){
         int r=route(host);if(r<0)return false;
         for(int i=0;i<Defaults.LEAF.length;i++)
-            if(Defaults.ROUTE[i].indexOf('0'+r)>=0 && Defaults.LEAF[i].length()>0 &&
+            if(Defaults.ROUTE[i].indexOf("0123456789abcdef".charAt(r))>=0 && Defaults.LEAF[i].length()>0 &&
                ApiTLS.matches(Defaults.LEAF[i],der))return true;
         return false;
+    }
+    // Some CDN nodes send an incomplete chain. Only use the reviewed
+    // issuer for this host and serial. signed() rechecks its full DER pin.
+    static Certificate bundled(String host,Certificate cert)throws IOException{
+        int r=route(host);
+        if(r<0||!valid(host))return null;
+        String serial=cert.getSerialNumber().getValue().toString(16);
+        for(int i=0;i<Defaults.SERIAL.length;i++){
+            if(Defaults.ROUTE[i].indexOf("0123456789abcdef".charAt(r))<0||!Defaults.SERIAL[i].equals(serial))continue;
+            String name="/issuer-"+Defaults.ISSUER[i].substring(0,12)+".der";
+            java.io.InputStream in=new Pins().getClass().getResourceAsStream(name);
+            if(in==null)return null;
+            try{
+                java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+                byte[] chunk=new byte[512];int n;
+                while((n=in.read(chunk))>0)out.write(chunk,0,n);
+                return Certificate.getInstance(out.toByteArray());
+            }finally{in.close();}
+        }
+        return null;
     }
     // CT can publish the precertificate only. Bind the final leaf to the exact
     // issuer certificate, reviewed serial and DNS name, then verify its signature.
@@ -31,7 +51,7 @@ final class Pins {
         String serial=cert.getSerialNumber().getValue().toString(16);
         boolean found=false;
         for(int i=0;i<Defaults.SERIAL.length;i++){
-            if(Defaults.ROUTE[i].indexOf('0'+r)>=0 && Defaults.SERIAL[i].equals(serial)
+            if(Defaults.ROUTE[i].indexOf("0123456789abcdef".charAt(r))>=0 && Defaults.SERIAL[i].equals(serial)
                 && ApiTLS.matches(Defaults.ISSUER[i],issuer.getEncoded("DER"))){found=true;break;}
         }
         if(!found||!Arrays.areEqual(cert.getIssuer().getEncoded("DER"),issuer.getSubject().getEncoded("DER")))return false;

@@ -136,6 +136,9 @@ if __name__=='__main__':
         with zipfile.ZipFile(jar,'w',zipfile.ZIP_DEFLATED) as z:
             for f in sorted(cl.rglob('*.class')):z.write(f,f.relative_to(cl).as_posix())
             z.write(ROOT/'assets/sample.der','sample.der')
+            for cert in sorted((ROOT/'assets').glob('issuer-*.der')):
+                assert cert.stem=='issuer-'+hashlib.sha256(cert.read_bytes()).hexdigest()[:12]
+                z.write(cert,cert.name)
             z.write(ROOT/'NOTICES.txt','NOTICES.txt')
             if (ROOT/'assets/icon.png').is_file(): z.write(ROOT/'assets/icon.png','icon.png')
         staged=w/(NAME+'.jar')

@@ -94,8 +94,12 @@ final class FeedSocket implements Runnable {
         if(!response.reusable())drop();
         check();return bytes;
     }
+    synchronized void lifetime(int seconds){
+        deadline=System.currentTimeMillis()+seconds*1000L;
+        notifyAll();
+    }
     Reply send(String request,int cap)throws IOException{
-        check();open();
+        check();if(client==null)open();
         OutputStream out=client.getOutputStream();
         out.write(request.getBytes("UTF-8"));out.flush();
         return new Reply(client.getInputStream(),cap);

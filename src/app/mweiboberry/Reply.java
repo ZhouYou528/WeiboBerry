@@ -100,7 +100,14 @@ final class Reply extends InputStream {
     }
     byte[] body()throws IOException{
         openBody();
-        ByteArrayOutputStream dst=new ByteArrayOutputStream(chunks?8192:remaining);
+        // A framed response needs just one allocation, including large JSON feeds.
+        if(!chunks){
+            byte[] raw=new byte[remaining];
+            int off=0;
+            while(more())off+=read(raw,off,raw.length-off);
+            return raw;
+        }
+        ByteArrayOutputStream dst=new ByteArrayOutputStream(8192);
         while(more()){
             if(pos>=count){next();pos--;}
             int n=Math.min(remaining,count-pos);

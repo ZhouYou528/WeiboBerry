@@ -6,7 +6,71 @@ import javax.microedition.rms.RecordStore;
 final class Shelf {
     final Vector following=new Vector(),saved=new Vector(),recent=new Vector();
     private Vector[] lists={following,saved,recent};
-    String error="";
+    volatile String error="";
+    final Thumbs thumbs=new Thumbs();
+    int changes,theme;
+    volatile String readId="";
+    volatile boolean initialized;
+    private final Vector pages=new Vector(),names=new Vector(),times=new Vector();
+    boolean fresh(String uid){
+        int i=names.indexOf(uid);
+        if(i<0)return false;
+        long age=System.currentTimeMillis()-((Long)times.elementAt(i)).longValue();
+        return age>=0&&age<90000;
+    }
+    Vector cached(String uid){
+        int i=names.indexOf(uid);
+        if(i>=0)return (Vector)pages.elementAt(i);
+        Vector result=new Vector();
+        for(i=0;i<recent.size();i++){
+            Note n=(Note)recent.elementAt(i);
+            if(uid.equals(n.uid))result.addElement(n);
+        }
+        return result;
+    }
+    void merge(Vector posts){
+        boolean changed=false;
+        for(int j=0;j<posts.size();j++){
+            Note n=(Note)posts.elementAt(j);
+            int pos=Note.index(recent,n.id,false);
+            if(pos>=0){
+                Note old=(Note)recent.elementAt(pos);
+                if(old.uid.equals(n.uid)&&old.name.equals(n.name)&&old.avatar.equals(n.avatar)
+                    &&old.when.equals(n.when)&&old.body.equals(n.body)&&old.photo.equals(n.photo)
+                    &&old.stats.equals(n.stats))continue;
+                recent.setElementAt(n,pos);
+            }else{
+                if(recent.size()==80){
+                    String last=((Note)recent.lastElement()).id;
+                    if(n.id.length()<last.length()||n.id.length()==last.length()&&n.id.compareTo(last)<0)continue;
+                }
+                Note.insert(recent,n);
+            }
+            changed=true;
+        }
+        if(changed)changes++;
+    }
+    void remember(String uid,Vector posts){
+        if(posts.isEmpty())return;
+        int i=names.indexOf(uid);
+        if(i<0&&names.size()>=5)i=names.size()-1;
+        if(i>=0){names.removeElementAt(i);pages.removeElementAt(i);times.removeElementAt(i);}
+        names.insertElementAt(uid,0);pages.insertElementAt(posts,0);
+        times.insertElementAt(new Long(System.currentTimeMillis()),0);
+        if(Note.index(following,uid,true)>=0)merge(posts);
+    }
+    // Keep the 0.1.2 prefix intact. Older records end before the optional avatar table.
+    private void readFaces(DataInputStream in)throws IOException{
+        if(in.available()==0||in.readInt()!=0x57424631)return;
+        int count=in.readUnsignedByte();
+        for(int i=0;i<count;i++){
+            String uid=in.readUTF(),face=in.readUTF();
+            for(int j=0;j<lists.length;j++)for(int k=0;k<lists[j].size();k++){
+                Note n=(Note)lists[j].elementAt(k);
+                if(uid.equals(n.uid))n.avatar=face;
+            }
+        }
+    }
     synchronized void read(){
         RecordStore db=null;
         try{
@@ -17,6 +81,12 @@ final class Shelf {
                 int n=in.readUnsignedByte();
                 for(int j=0;j<n;j++)lists[i].addElement(new Note(in));
             }
+            readFaces(in);
+            if(in.available()>=10&&in.readInt()==0x57423230){
+                Look.size=Math.min(2,in.readUnsignedByte());Look.quality=Math.min(2,in.readUnsignedByte());
+                Look.night=in.readBoolean();Look.save=in.readBoolean();
+                readId=in.readUTF();initialized=Note.digits(readId);
+            }
         }catch(Exception e){error="本地记录读取失败";}
         finally{if(db!=null)try{db.closeRecordStore();}catch(Exception ignore){}}
     }
@@ -24,13 +94,28 @@ final class Shelf {
         RecordStore db=null;
         try{
             ByteArrayOutputStream b=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(b);
+            java.util.Hashtable faces=new java.util.Hashtable();
             for(int i=0;i<lists.length;i++){
                 Vector v=lists[i];
                 synchronized(v){
                     out.writeByte(v.size());
-                    for(int j=0;j<v.size();j++)((Note)v.elementAt(j)).write(out);
+                    for(int j=0;j<v.size();j++){
+                        Note n=(Note)v.elementAt(j);n.write(out);
+                        if(n.avatar.length()>0){
+                            int q=n.avatar.indexOf('?');
+                            faces.put(n.uid,q<0?n.avatar:n.avatar.substring(0,q));
+                        }
+                    }
                 }
             }
+            out.writeInt(0x57424631);out.writeByte(faces.size());
+            java.util.Enumeration ids=faces.keys();
+            while(ids.hasMoreElements()){
+                String uid=(String)ids.nextElement();
+                out.writeUTF(uid);out.writeUTF((String)faces.get(uid));
+            }
+            out.writeInt(0x57423230);out.writeByte(Look.size);out.writeByte(Look.quality);
+            out.writeBoolean(Look.night);out.writeBoolean(Look.save);out.writeUTF(readId);
             byte[] data=b.toByteArray();
             db=RecordStore.openRecordStore("wb01",true);
             if(db.getNumRecords()==0)db.addRecord(data,0,data.length);

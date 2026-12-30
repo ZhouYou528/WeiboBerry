@@ -23,6 +23,13 @@ public class TrustTest {
         check(!Pins.leaf(Web.MOBILE,bytes("8be57550.der")));
         check(!Pins.leaf(ApiTLS.UPDATES,raw));
         check(!Pins.valid("wx1.sinaimg.cn.example"));
+        Certificate visitor=Certificate.getInstance(bytes("fa06e195.der"));
+        check(Pins.bundled(Web.VISITOR,visitor).equals(ca));
+        check(!Pins.signed(Web.VISITOR,visitor,ca,now));
+        check(Pins.leaf(Web.VISITOR,bytes("0f1c91e8.der")));
+        check(!Pins.leaf(Web.VISITOR,bytes("46ee7d56.der")));
+        check(Pins.signed(Web.MOBILE,Certificate.getInstance(bytes("46ee7d56.der")),ca,now));
+        check(Pins.bundled(Web.VISITOR,Certificate.getInstance(bytes("f8876bea.der")))!=null);
         raw[raw.length-1]^=1;
         check(!Pins.leaf(Web.MOBILE,raw));
         check(!Pins.signed(Web.MOBILE,Certificate.getInstance(raw),ca,now));

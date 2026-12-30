@@ -12,6 +12,13 @@ public class WireCheck {
         for(String s:new String[]{"302 Found\r\nLocation: https://example.org","200 OK\r\nContent-Length: 9000","200 OK\r\nContent-Length: 3"}){
             try{reply("HTTP/1.1 "+s+"\r\n\r\n").body();throw new AssertionError();}catch(IOException expected){}
         }
+        for(int len:new int[]{0,2,4096,87123}){
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            out.write(("HTTP/1.1 200 OK\r\nContent-Length: "+len+"\r\n\r\n").getBytes("UTF-8"));
+            byte[] data=new byte[len];new java.util.Random(17).nextBytes(data);out.write(data);
+            Reply fixed=new Reply(new ByteArrayInputStream(out.toByteArray()),len);
+            ok(java.util.Arrays.equals(fixed.body(),data)&&fixed.reusable());
+        }
         new ApiTLS(ApiTLS.UPDATES).prepare();
         System.out.println("PASS TLS warmup, framing, visitor cookies, host policy");
     }

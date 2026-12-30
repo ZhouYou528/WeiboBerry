@@ -10,13 +10,13 @@ import net.rim.device.api.ui.container.MainScreen;
 
 /** Keep the updater reachable when adding screens to the application. */
 public final class Starter extends UiApplication {
-    public static final String VERSION = "0.1.1";
+    public static final String VERSION = "0.2.1";
     volatile boolean away;
 
     public static void main(String[] args){new Starter().enterEventDispatcher();}
     private Starter(){pushScreen(new Reader(this));}
     public void activate(){away=false;super.activate();}
-    public void deactivate(){away=true;super.deactivate();}
+    public void deactivate(){away=true;Web.shutdown();super.deactivate();}
 }
 
 final class Updates extends MainScreen implements FieldChangeListener {
@@ -135,8 +135,9 @@ final class Updates extends MainScreen implements FieldChangeListener {
                     if(reason==null||reason.length()>48||reason.indexOf('/')>=0)reason="读取失败";
                     if(link!=null&&link.timeout)reason="网络超时";
                     if(error instanceof SecurityException)reason="请检查网络和文件权限";
+                    if("HTTP 404".equals(reason))reason=action==check?"未找到更新清单 (404)":"未找到安装文件 (404)";
                     result="更新失败  "+reason;
-                    if(link!=null&&link.peer!=null)result+="\nTLS  "+link.peer.at();
+                    if(link!=null&&link.peer!=null&&!"T20 ready".equals(link.peer.at()))result+="\nTLS  "+link.peer.at();
                 }
             }finally{
                 if(link!=null)link.cancel();

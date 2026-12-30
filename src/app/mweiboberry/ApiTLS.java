@@ -23,6 +23,26 @@ final class ApiTLS extends DefaultTlsClient implements TlsAuthentication, BiliTl
         this.host=host;
     }
     String certificateIssue;
+    private String alert="", fingerprint="";
+    public void notifyAlertReceived(short level,short code){
+        if(level==AlertLevel.fatal)alert="peer "+code;
+    }
+    public void notifyAlertRaised(short level,short code,String message,Throwable cause){
+        if(level==AlertLevel.fatal&&alert.length()==0){
+            alert="local "+code;
+            if(cause!=null){
+                String name=cause.getClass().getName();
+                alert+=" "+name.substring(name.lastIndexOf('.')+1);
+            }
+        }
+    }
+    String diagnosis(){
+        if(certificateIssue!=null)return certificateIssue+" "+fingerprint;
+        return at()+" "+alert;
+    }
+    public void notifySelectedCipherSuite(int selected){
+        super.notifySelectedCipherSuite(selected);mark("T14 "+selected);
+    }
     private volatile String checkpoint="T01 client";
     private final StringBuffer path=new StringBuffer();
     public void mark(String name){
@@ -86,6 +106,11 @@ final class ApiTLS extends DefaultTlsClient implements TlsAuthentication, BiliTl
     }
     public ProtocolVersion getMinimumVersion(){return ProtocolVersion.TLSv12;}
     public int[] getCipherSuites(){
+        if(Pins.valid(host))return new int[]{
+            CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
+            CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+            CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
+            CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384};
         return new int[] {CipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
                           CipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384};
     }
@@ -105,15 +130,21 @@ final class ApiTLS extends DefaultTlsClient implements TlsAuthentication, BiliTl
         certificateIssue="CERT";
         if(chain==null || chain.isEmpty())throw new IOException("CERT");
         bb88cc0cd7.bc.asn1.x509.Certificate leaf=chain.getCertificateAt(0);
-        mark("C02 pin");
-        certificateIssue="CERT PIN";
-        if(!Pins.leaf(host,leaf.getEncoded("DER")) && (chain.getLength()<2 || !Pins.signed(host,leaf,chain.getCertificateAt(1),System.currentTimeMillis()))) throw new IOException("CERT PIN");
-        mark("C03 dates");
+        mark("C02 dates");
+        byte[] der=leaf.getEncoded("DER");
+        fingerprint=new String(Hex.encode(hash(der)),"UTF-8").substring(0,10);
+        long now=System.currentTimeMillis();
         certificateIssue="CERT DATE";
-        String problem=dateIssue(leaf,System.currentTimeMillis());
-        if(problem!=null){
-            certificateIssue=problem;
-            throw new IOException(problem);
+        String problem=dateIssue(leaf,now);
+        if(problem!=null){certificateIssue=problem;throw new IOException(problem);}
+        mark("C03 pin");
+        certificateIssue="CERT PIN";
+        if(!Pins.leaf(host,der)){
+            bb88cc0cd7.bc.asn1.x509.Certificate ca=Pins.bundled(host,leaf);
+            if(ca==null&&chain.getLength()>1)ca=chain.getCertificateAt(1);
+            if(ca==null)throw new IOException(certificateIssue);
+            certificateIssue="CERT SIGN";
+            if(!Pins.signed(host,leaf,ca,now))throw new IOException(certificateIssue);
         }
         certificateIssue=null;
         mark("C04 verified");
@@ -124,11 +155,14 @@ final class ApiTLS extends DefaultTlsClient implements TlsAuthentication, BiliTl
         return null;
     }
     static boolean matches(String pin,byte[] leaf){
+        return Arrays.constantTimeAreEqual(Hex.decode(pin),hash(leaf));
+    }
+    private static byte[] hash(byte[] leaf){
         SHA256Digest hash=new SHA256Digest();
         hash.update(leaf,0,leaf.length);
         byte[] digest=new byte[hash.getDigestSize()];
         hash.doFinal(digest,0);
-        return Arrays.constantTimeAreEqual(Hex.decode(pin),digest);
+        return digest;
     }
     static SecureRandom entropy() {
         SecureRandom random=SecureRandom.getInstance("SHA256PRNG");

@@ -11,10 +11,33 @@ public class ReaderCheck {
         check(Note.parse("{\"ok\":1,\"data\":{\"cards\":[{},null]}}".getBytes("UTF-8"),Note.POSTS).isEmpty());
         try{Note.parse("{\"ok\":0}".getBytes("UTF-8"),Note.SEARCH);throw new AssertionError();}catch(IOException expected){}
         Vector v=new Vector();
+        Note pics=new Note();pics.photo="https://wx2.sinaimg.cn/orj360/a.jpg\nhttps://wx2.sinaimg.cn/large/b.jpg\n";
+        check(Note.square(pics.picture(0)).equals("https://wx2.sinaimg.cn/square/a.jpg"));
+        check(pics.picture(1).endsWith("/b.jpg")&&pics.picture(2).equals(""));
         for(String id:new String[]{"8","12","10","8"}){
             Note n=new Note("10","测试");n.id=id;Note.insert(v,n);
         }
         check(v.size()==3&&((Note)v.firstElement()).id.equals("12"));
+        check(Note.links("看 #风景# @甲乙 和 #风景#").size()==2);
+        check(Note.newer("100","99")&&!Note.newer("8","9"));
+        check(pics.photos()==2);
+        byte[] html="<script>{\"status\":{\"id\":\"33\",\"text\":\"文本 } { <br/>正文\"}}</script>".getBytes("UTF-8");
+        check(Note.expanded(html,"33").equals("文本 } { \n正文"));
+        try{Note.expanded(html,"77");throw new AssertionError();}catch(IOException expected){}
+        if(args.length>0&&Files.exists(Paths.get(args[0],"wb020.html"))){
+            String text=Note.expanded(Files.readAllBytes(Paths.get(args[0],"wb020.html")),"5381483707764965");
+            check(text.length()>150);System.out.println("Full body "+text.length());
+            for(String f:new String[]{"topic020","page020","hot020"}){
+                String json=new String(Files.readAllBytes(Paths.get(args[0],f+".json")),"UTF-8");
+                boolean hot=f.startsWith("hot");
+                if(!hot)json="{\"ok\":1,\"data\":"+json+"}";
+                Vector items=Note.parse(json.getBytes("UTF-8"),hot?Note.HOT:f.startsWith("page")?Note.COMMENTS:Note.TOPIC);
+                check(items.size()>0);
+                if(hot)check(((Note)items.firstElement()).body.indexOf("\n    @")>0);
+                if(f.startsWith("page"))check(Integer.parseInt(((Note)items.firstElement()).counts)>1);
+                System.out.println(f+" "+items.size());
+            }
+        }
         if(args.length>0){
             String[] names={"search","user","feed","comments"};
             for(int i=0;i<4;i++){
