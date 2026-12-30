@@ -156,3 +156,44 @@ final class Waiting extends Field {
         }
     }
 }
+
+/** Compact native list row. Preserve Weibo's rank rather than numbering ads. */
+final class TrendRow extends Field {
+    private final Reader screen;
+    private final Note entry;
+    TrendRow(Reader owner,Note n){super(Field.FOCUSABLE);screen=owner;entry=n;}
+    protected void layout(int w,int h){setExtent(w,Look.height()+22);}
+    protected void onFocus(int d){super.onFocus(d);invalidate();}
+    protected void onUnfocus(){super.onUnfocus();invalidate();}
+    protected void drawFocus(Graphics g,boolean active){}
+    protected void paint(Graphics g){
+        int w=getWidth(),h=getHeight();
+        g.setColor(isFocus()?Look.selected():Look.paper());g.fillRect(0,0,w,h);
+        g.setColor(Look.rule());g.drawLine(46,h-1,w,h-1);
+        if(isFocus()){g.setColor(0x3389bf);g.fillRect(0,0,4,h);}
+        boolean hot="1".equals(entry.id)||"2".equals(entry.id)||"3".equals(entry.id);
+        g.setColor(hot?0xe35826:Look.inset());g.fillRoundRect(11,(h-28)/2,31,28,7,7);
+        g.setColor(hot?0xffffff:Look.muted());g.setFont(getFont().derive(Font.BOLD,17));
+        g.drawText(entry.id,11,(h-g.getFont().getHeight())/2,DrawStyle.HCENTER,31);
+        Font small=getFont().derive(Font.PLAIN,16);g.setFont(small);
+        int tail=w<400?0:Math.min(w/4,small.getAdvance(entry.stats)+12);
+        g.setColor(Look.muted());
+        if(tail>0)g.drawText(entry.stats,w-tail-10,(h-small.getHeight())/2,DrawStyle.RIGHT|DrawStyle.ELLIPSIS,tail);
+        g.setColor(Look.ink());g.setFont(getFont().derive(Font.PLAIN,Look.height()));
+        g.drawText(entry.name,53,(h-g.getFont().getHeight())/2,DrawStyle.ELLIPSIS,w-66-tail);
+    }
+    protected boolean navigationClick(int status,int time){
+        String s=entry.name;
+        screen.act(Reader.TOPIC,entry,s.startsWith("#")?s:"#"+s+"#");return true;
+    }
+    protected boolean keyChar(char c,int flags,int time){
+        if(c=='\n'||c=='\r')return navigationClick(flags,time);
+        return super.keyChar(c,flags,time);
+    }
+    protected boolean touchEvent(TouchEvent e){
+        if(e.getEvent()==TouchEvent.CLICK&&e.getX(1)>=0&&e.getX(1)<getWidth()&&e.getY(1)>=0&&e.getY(1)<getHeight()){
+            setFocus();return navigationClick(0,0);
+        }
+        return super.touchEvent(e);
+    }
+}

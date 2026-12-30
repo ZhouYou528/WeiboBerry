@@ -1,7 +1,7 @@
 import os,ssl,socket,subprocess,sys,hashlib,tempfile,threading,pathlib
 jdk=os.environ['BILI_JDK']+'/bin/'
 baseline='--baseline' in sys.argv
-jar='build/client-0.1.1.jar' if baseline else 'build/client-0.4.0.jar'
+jar='build/client-0.1.1.jar' if baseline else 'build/client-1.0.0.jar'
 with tempfile.TemporaryDirectory() as folder:
     key=folder+'/key.pem'
     cert=folder+'/cert.pem'

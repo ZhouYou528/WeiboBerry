@@ -95,11 +95,7 @@ final class Reader extends MainScreen {
         deleteAll();
         row("热门微博","浏览公开推荐    H",POPULAR,null);
         row("实时热搜榜","按 R 刷新 · 选择热搜查看相关微博",REFRESH,null);
-        for(int i=0;i<list.size();i++){
-            Note n=(Note)list.elementAt(i);
-            String tag=n.name.startsWith("#")?n.name:"#"+n.name+"#";
-            link(n.id+"   "+n.name,n.stats.length()>0?"查看相关微博":n.stats,TOPIC,n,tag);
-        }
+        for(int i=0;i<list.size();i++)add(new TrendRow(this,(Note)list.elementAt(i)));
         hint("热搜 "+list.size()+" 条   H 热门   R 刷新");
     }
     void showPage(Vector batch){
@@ -419,6 +415,7 @@ final class Reader extends MainScreen {
             query=input.getText().trim();
             if(query.length()==0){input.setFocus();hint("请先输入关键词");return;}
             if(action!=LOCAL){shelf.searched(query);persistFeed();searchTools();}
+            if(action==GO){while(getFieldCount()>4)delete(getField(4));placeholder();}
             if(action==GO){load();return;}
             app.pushScreen(new Reader(app,shelf,action==FIND?TOPIC:LOCAL,null,query));return;
         }
@@ -436,7 +433,10 @@ final class Reader extends MainScreen {
             if(target>=1&&target<=lastPage)load();else target=number;
             return;
         }
-        if(action==REFRESH){if(worker==null&&paged()){adding=false;target=1;}load();return;}
+        if(action==REFRESH){
+            if(worker==null&&paged()){adding=false;target=1;}
+            load();return;
+        }
         if(action==STAR&&expanded!=null&&Note.index(shelf.saved,n.id,false)<0){
             Note copy=person(n);copy.id=n.id;copy.body=expanded;copy.photo=n.photo;
             copy.when=n.when;copy.stats=n.stats;n=copy;
@@ -511,6 +511,7 @@ final class Reader extends MainScreen {
     }
     void load(){
         if(worker!=null||offline)return;
+        if(page==SEARCH&&input!=null)query=input.getText().trim();
         if(page==SEARCH&&query.length()==0){hint("请先输入昵称或 UID");return;}
         if(page==START&&ready&&shelf.following.isEmpty()){paintData(null);return;}
         shelf.thumbs.retry();
@@ -601,6 +602,7 @@ final class Reader extends MainScreen {
                     ready=true;style();paintData(null);
                     if(shelf.error.length()>0)hint(shelf.error);
                     else if(!Look.manual&&!shelf.following.isEmpty())load();
+                    else if(Look.manual)hint("启动刷新已关闭    R 刷新    D 广场");
                     return;
                 }
                 if(page==START){
