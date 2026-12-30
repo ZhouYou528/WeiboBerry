@@ -12,7 +12,7 @@ final class Reader extends MainScreen {
     static final int OPEN=11,GO=12,FOLLOW=13,STAR=14,UPDATE=15,REFRESH=16;
     static final int SETTINGS=17,SIZE=18,QUALITY=19,DATA=20,DARK=21,TOPIC=22,NEXT=23,PREV=24,HOT=25;
     static final int SQUARE=26,POPULAR=27,MINE=28,FIND=29,LOCAL=30,HISTORY=31,CLEAR=32,
-        GROUPS=33,GROUP=34,ASSIGN=35,PICK=36,MORE=37,SPACE=38,ARCHIVE=39,OFFPOST=40,MANUAL=41;
+        GROUPS=33,GROUP=34,ASSIGN=35,PICK=36,MORE=37,SPACE=38,ARCHIVE=39,OFFPOST=40,MANUAL=41,COPY=42;
     Vector posts=new Vector();
     int visible=20;
     boolean adding,ended,offline;
@@ -238,6 +238,7 @@ final class Reader extends MainScreen {
         int split=body.indexOf("\n\n转发 ");
         reading(split<0?body:body.substring(0,split),false);
         if(split>=0)reading(body.substring(split+2),true);
+        if(Note.digits(n.id))row("复制原文链接","Y    m.weibo.cn/detail/"+n.id,COPY,n);
         if(offline){
             row(Note.index(shelf.saved,n.id,false)<0?"收藏正文":"取消收藏","B    保存在本机",STAR,n);
             hint("离线阅读   B 收藏   Back 返回");return;
@@ -398,6 +399,12 @@ final class Reader extends MainScreen {
     void act(int action,Note n,String value){
         if(page==START&&!ready)return;
         if(action==HOME){onClose();return;}
+        if(action==COPY&&n!=null&&Note.digits(n.id)){
+            String url="https://m.weibo.cn/detail/"+n.id;
+            try{net.rim.device.api.system.Clipboard.getClipboard().put(url);hint("已复制原文链接");}
+            catch(Throwable e){hint(url);}
+            return;
+        }
         if(offline&&action==OPEN)action=OFFPOST;
         if(offline&&action!=OFFPOST&&action!=STAR){hint("离线阅读仅显示本机内容");return;}
         if(action==MORE){more();return;}
@@ -445,6 +452,7 @@ final class Reader extends MainScreen {
         }
         char c=Character.toLowerCase(k);
         if(page==START&&!ready)return super.keyChar(k,flags,time);
+        if(page==DETAIL&&c=='y'){act(COPY,subject,"");return true;}
         if(offline&&c!='b')return super.keyChar(k,flags,time);
         if(page==START&&c=='d')act(SQUARE,null,"");
         else if(page==START&&c=='m')act(MINE,null,"");

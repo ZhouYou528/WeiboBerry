@@ -10,7 +10,7 @@ import net.rim.device.api.ui.container.MainScreen;
 
 /** Keep the updater reachable when adding screens to the application. */
 public final class Starter extends UiApplication {
-    public static final String VERSION = "0.3.1";
+    public static final String VERSION = "0.4.0";
     volatile boolean away;
 
     public static void main(String[] args){new Starter().enterEventDispatcher();}
