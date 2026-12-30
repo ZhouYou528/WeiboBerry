@@ -2,7 +2,7 @@ package app.mweiboberry;
 import net.rim.device.api.ui.*;
 
 final class Look {
-    static volatile boolean night,save;
+    static volatile boolean night,save,manual;
     static volatile int size=1,quality=1,spacing=1;
     static int gap(){return 1+spacing*2;}
     static int height(){return 19+size*3;}

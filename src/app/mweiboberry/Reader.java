@@ -12,7 +12,7 @@ final class Reader extends MainScreen {
     static final int OPEN=11,GO=12,FOLLOW=13,STAR=14,UPDATE=15,REFRESH=16;
     static final int SETTINGS=17,SIZE=18,QUALITY=19,DATA=20,DARK=21,TOPIC=22,NEXT=23,PREV=24,HOT=25;
     static final int SQUARE=26,POPULAR=27,MINE=28,FIND=29,LOCAL=30,HISTORY=31,CLEAR=32,
-        GROUPS=33,GROUP=34,ASSIGN=35,PICK=36,MORE=37,SPACE=38,ARCHIVE=39,OFFPOST=40;
+        GROUPS=33,GROUP=34,ASSIGN=35,PICK=36,MORE=37,SPACE=38,ARCHIVE=39,OFFPOST=40,MANUAL=41;
     Vector posts=new Vector();
     int visible=20;
     boolean adding,ended,offline;
@@ -107,7 +107,7 @@ final class Reader extends MainScreen {
         if(adding){
             Vector next=Note.append(posts,batch);
             if(next.size()==before){
-                ended=true;hint("没有更多公开微博");return;
+                endPages();hint("没有更多公开微博");return;
             }
             posts=next;number=target;
         }else{
@@ -123,6 +123,13 @@ final class Reader extends MainScreen {
         if(page==AUTHOR&&Note.index(shelf.following,subject.uid,true)>=0)
             row("设置关注分组","G    "+Shelf.labels[shelf.group(subject.uid)],ASSIGN,subject);
         if(!posts.isEmpty())hint(posts.size()+" 条    "+(ended?"":"N 更多    ")+(page==AUTHOR?"G 分组    ":"")+"R 刷新");
+    }
+    void endPages(){
+        ended=true;
+        for(int i=getFieldCount()-1;i>=0;i--){
+            Field f=getField(i);
+            if(f instanceof Tile&&((Tile)f).action==MORE)delete(f);
+        }
     }
     void more(){
         if(worker!=null)return;
@@ -211,6 +218,7 @@ final class Reader extends MainScreen {
         row("夜间模式    "+(Look.night?"开":"关"),"切换浅色或深色阅读背景",DARK,null);
         String[] spacing={"紧凑","标准","宽松"};
         row("时间线行距    "+spacing[Look.spacing],"调整微博预览行距",SPACE,null);
+        row("启动时刷新    "+(Look.manual?"关":"开"),"关闭后按 R 更新首页",MANUAL,null);
         row("检查更新","U    WeiboBerry "+Starter.VERSION,UPDATE,null);
         hint("点击或按中键切换    Back 返回");
     }
@@ -393,6 +401,7 @@ final class Reader extends MainScreen {
         if(offline&&action==OPEN)action=OFFPOST;
         if(offline&&action!=OFFPOST&&action!=STAR){hint("离线阅读仅显示本机内容");return;}
         if(action==MORE){more();return;}
+        if(action==MANUAL){Look.manual=!Look.manual;settings();getField(5).setFocus();persistFeed();return;}
         if(action==SPACE){Look.spacing=(Look.spacing+1)%3;shelf.theme++;settings();getField(4).setFocus();persistFeed();return;}
         if(action==ASSIGN&&Note.index(shelf.following,n.uid,true)<0){hint("先按 F 关注博主");return;}
         if(action==PICK){shelf.assign(subject.uid,Integer.parseInt(value));persistFeed();onClose();return;}
@@ -489,7 +498,7 @@ final class Reader extends MainScreen {
         }
         if(page==START&&ready&&seen!=shelf.changes){
             paintData(null);
-            if(worker==null&&!shelf.following.isEmpty()&&timeline().isEmpty())load();
+            if(!Look.manual&&worker==null&&!shelf.following.isEmpty()&&timeline().isEmpty())load();
         }
     }
     void load(){
@@ -534,6 +543,7 @@ final class Reader extends MainScreen {
             }}).start();
         }
         void stream()throws Exception{
+            int consecutive=0;
             for(int j=0;j<group.size();j++){
                 web.check();
                 while(hidden||app.away){
@@ -544,7 +554,7 @@ final class Reader extends MainScreen {
                 try{
                     web.failure="";
                     final Vector posts=web.load(Note.POSTS,uid);
-                    if(posts.isEmpty())continue;
+                    consecutive=0;if(posts.isEmpty())continue;
                     received++;
                     app.invokeLater(new Runnable(){public void run(){
                         if(worker!=Work.this||closed)return;
@@ -556,7 +566,7 @@ final class Reader extends MainScreen {
                 }catch(Exception e){
                     failed++;
                     failure=web.failure.length()>0?web.failure:"暂时无法加载";
-                    if(web.restricted||failure.indexOf("403")>=0||"微博要求验证，已停止".equals(e.getMessage()))break;
+                    if(++consecutive>=2||web.restricted||failure.indexOf("403")>=0||"微博要求验证，已停止".equals(e.getMessage()))break;
                 }
             }
         }
@@ -582,7 +592,7 @@ final class Reader extends MainScreen {
                 if(boot){
                     ready=true;style();paintData(null);
                     if(shelf.error.length()>0)hint(shelf.error);
-                    else if(!shelf.following.isEmpty())load();
+                    else if(!Look.manual&&!shelf.following.isEmpty())load();
                     return;
                 }
                 if(page==START){
@@ -618,12 +628,7 @@ final class Reader extends MainScreen {
                     if(adding){adding=false;target=number;if(web.restricted)ended=true;}
                     if(web.restricted){
                         if(getFieldCount()==0)row("游客访问受限","返回上一页",HOME,null);
-                        if(ended&&getFieldCount()>0){
-                            for(int i=getFieldCount()-1;i>=0;i--){
-                                Field f=getField(i);
-                                if(f instanceof Tile&&((Tile)f).action==MORE)delete(f);
-                            }
-                        }
+                        if(ended)endPages();
                         hint("微博限制游客访问，已保留当前内容");return;
                     }
                     if(getFieldCount()==0||page==AUTHOR&&getFieldCount()==1)row("重新加载","请检查 Wi-Fi 和日期",REFRESH,null);

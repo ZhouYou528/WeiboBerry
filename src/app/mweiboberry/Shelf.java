@@ -58,6 +58,7 @@ final class Shelf {
         count=in.readUnsignedByte();
         if(count>12)throw new IOException();
         for(int i=0;i<count;i++)assign(in.readUTF(),in.readUnsignedByte());
+        if(in.available()>0)Look.manual=in.readBoolean();
     }
     void writeExtras(DataOutputStream out)throws IOException{
         out.writeInt(0x57423330);out.writeByte(Look.spacing);
@@ -72,6 +73,7 @@ final class Shelf {
                 out.writeUTF(uid);out.writeByte(group(uid));
             }
         }
+        out.writeBoolean(Look.manual);
     }
     int changes,theme;
     volatile String readId="";

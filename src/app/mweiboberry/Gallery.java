@@ -8,6 +8,7 @@ import net.rim.device.api.ui.container.MainScreen;
 import net.rim.device.api.system.Bitmap;
 import net.rim.device.api.system.EncodedImage;
 import net.rim.device.api.system.Display;
+import net.rim.device.api.system.GIFEncodedImage;
 
 /** One visible photo. Network, scaling and saving stay off the event thread. */
 final class Gallery extends MainScreen {
@@ -26,6 +27,7 @@ final class Gallery extends MainScreen {
         add(canvas);start();
     }
     void start(){
+        motion=null;
         if(current!=null)current.web.stop();
         message=raw==null?"正在载入图片…":"正在缩放…";
         current=new Job();new Thread(current).start();canvas.redraw();
@@ -55,18 +57,63 @@ final class Gallery extends MainScreen {
         return true;
     }
     public boolean onClose(){
-        closed=true;
+        closed=true;motion=null;
         if(current!=null)current.web.stop();
         current=null;image=null;raw=null;
         return super.onClose();
     }
     public boolean isDirty(){return false;}
+    // Decode one frame at a time. The native decoder exposes partial frames.
+    volatile Animation motion;
+    private final class Animation implements Runnable {
+        final GIFEncodedImage gif;
+        final int w,h;
+        Bitmap buffer,restore;
+        int frame;
+        volatile boolean waiting;
+        Animation(GIFEncodedImage g){gif=g;w=g.getWidth();h=g.getHeight();}
+        void copy(Bitmap to,Bitmap from){Graphics.create(to).drawBitmap(0,0,w,h,from,0,0);}
+        void clear(int x,int y,int width,int height){
+            Graphics g=Graphics.create(buffer);g.setColor(0x080d12);g.fillRect(x,y,width,height);
+        }
+        public void run(){
+            try{
+                buffer=new Bitmap(w,h);
+                while(motion==this){
+                    if(app.away||waiting){Thread.sleep(100);continue;}
+                    if(frame==0)clear(0,0,w,h);
+                    else{
+                        int p=frame-1,t=gif.getFrameTransition(p);
+                        if(t==GIFEncodedImage.TRANSITION_REPLACE)clear(gif.getFrameLeft(p),gif.getFrameTop(p),gif.getFrameWidth(p),gif.getFrameHeight(p));
+                        if(t==GIFEncodedImage.TRANSITION_RESTORE_TO_PREVIOUS&&restore!=null)copy(buffer,restore);
+                    }
+                    if(gif.getFrameTransition(frame)==GIFEncodedImage.TRANSITION_RESTORE_TO_PREVIOUS){
+                        if(restore==null)restore=new Bitmap(w,h);
+                        copy(restore,buffer);
+                    }
+                    Graphics.create(buffer).drawBitmap(gif.getFrameLeft(frame),gif.getFrameTop(frame),
+                        gif.getFrameWidth(frame),gif.getFrameHeight(frame),gif.getBitmap(frame),0,0);
+                    int delay=Math.max(90,Math.min(5000,gif.getFrameDelay(frame)*10));
+                    waiting=true;
+                    app.invokeLater(new Runnable(){public void run(){
+                        try{
+                            if(motion==Animation.this&&image!=null){copy(image,buffer);canvas.redraw();}
+                        }catch(Throwable error){if(motion==Animation.this)motion=null;}
+                        finally{waiting=false;}
+                    }});
+                    frame=(frame+1)%gif.getFrameCount();
+                    Thread.sleep(delay);
+                }
+            }catch(Throwable ignored){if(motion==this)motion=null;}
+        }
+    }
     private final class Job implements Runnable {
         final Web web=new Web();
         final String url=post.picture(index);
         final int factor=zoom;
         byte[] bytes=raw;
         Bitmap result;
+        GIFEncodedImage animated;
         public void run(){
             try{
                 if(bytes==null){
@@ -84,13 +131,21 @@ final class Gallery extends MainScreen {
                 int scale=(int)Math.max(((long)e.getWidth()<<16)/(w*factor),((long)e.getHeight()<<16)/(h*factor));
                 scale=Math.max(32768,scale);
                 while(((long)e.getWidth()*65536/scale)*((long)e.getHeight()*65536/scale)>1050000L)scale+=4096;
-                result=e.scaleImage32(scale,scale).getBitmap();
+                if(factor==1&&e instanceof GIFEncodedImage&&e.getWidth()<=w&&e.getHeight()<=h&&e.getFrameCount()>1&&e.getFrameCount()<=60){
+                    result=new Bitmap(e.getWidth(),e.getHeight());
+                    Graphics.create(result).drawBitmap(0,0,e.getFrameWidth(0),e.getFrameHeight(0),e.getBitmap(0),0,0);
+                    animated=(GIFEncodedImage)e;
+                }else result=e.scaleImage32(scale,scale).getBitmap();
             }catch(Throwable err){}
             app.invokeLater(new Runnable(){public void run(){
                 if(current!=Job.this||closed)return;
                 current=null;
                 if(result==null){message="图片加载失败 · 按 R 重试";zoom=1;}
                 else{image=result;raw=bytes;x=Math.max(0,(image.getWidth()-Display.getWidth())/2);y=Math.max(0,(image.getHeight()-Display.getHeight()+44)/2);message="";}
+                if(animated!=null&&result!=null){
+                    try{motion=new Animation(animated);new Thread(motion).start();}
+                    catch(Throwable low){motion=null;}
+                }
                 canvas.redraw();
             }});
         }

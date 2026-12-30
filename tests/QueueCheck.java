@@ -32,6 +32,17 @@ public class QueueCheck extends ImageRow {
         Web.release.countDown();
         check(a.painted.await(2,TimeUnit.SECONDS)&&b.painted.await(2,TimeUnit.SECONDS));
         check(Web.calls==1);
+        page.offline=true;
+        t.get(cold+"offline",page,54,c);
+        QueueCheck sentinel=new QueueCheck();
+        t.get(warm,page,53,sentinel);
+        check(sentinel.painted.await(2,TimeUnit.SECONDS));
+        Thread.sleep(100);
+        check(Web.calls==1);
+        page.offline=false;
+        t.warm(cold+"prefetch",page,54);
+        Thread.sleep(100);check(Web.calls==1);
+        System.out.println("PASS cache-only offline and adjacent prefetch");
         System.out.println("PASS warm cache during stalled network, shared request, row repaint");
     }
 }

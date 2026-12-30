@@ -51,7 +51,15 @@ final class PostField extends ImageRow {
         setExtent(w,Math.max(face+22,photoTop+rows*(side+5)+small.getHeight()+13));
     }
     protected void drawFocus(Graphics g,boolean on){}
-    protected void onFocus(int dir){super.onFocus(dir);invalidate();}
+    protected void onFocus(int dir){
+        super.onFocus(dir);invalidate();
+        if(Look.save||owner.hidden||getManager()==null)return;
+        int i=getIndex()+1;
+        if(i>=owner.getFieldCount()||!(owner.getField(i) instanceof PostField))return;
+        PostField next=(PostField)owner.getField(i);
+        owner.shelf.thumbs.warm(next.post.avatar,owner,next.face);
+        if(next.pics>0)owner.shelf.thumbs.warm(next.urls[0],owner,next.side);
+    }
     protected void onUnfocus(){super.onUnfocus();invalidate();}
     private void text(Graphics g,String s,int x,int y,int width,int color){
         int i=0;

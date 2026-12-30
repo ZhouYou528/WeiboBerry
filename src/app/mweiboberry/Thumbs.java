@@ -24,6 +24,12 @@ final class Thumbs {
             }
         }
     }
+    synchronized void warm(String url,Reader page,int size){
+        if(page.hidden||page.closed||page.app.away||disk.queue.size()>1||url.length()==0||size<=0||size>80)return;
+        String path=PictureStore.key(url),key=size+":"+path;
+        if(keys.contains(key)||failed.contains(key)||disk.find(key)!=null||net.find(key)!=null)return;
+        disk.offer(new Item(url,key,path,page,size));
+    }
     synchronized Bitmap get(String url,Reader page,int size,ImageRow row){
         if(url.length()==0||size<1||size>80)return null;
         String path=PictureStore.key(url),key=size+":"+path;
@@ -111,14 +117,14 @@ final class Thumbs {
                     current=null;
                     if(it.stale())continue;
                     if(b==null){
-                        if(!remote){if(!it.page.offline)net.offer(it);continue;}
+                        if(!remote){if(!it.page.offline&&!it.rows.isEmpty())net.offer(it);continue;}
                         if(failed.size()>=32)failed.removeElementAt(0);
                         failed.addElement(it.key);continue;
                     }
                     if(keys.size()>=32){keys.removeElementAt(31);images.removeElementAt(31);}
                     keys.insertElementAt(it.key,0);images.insertElementAt(b,0);
                 }
-                it.page.app.invokeLater(new Runnable(){public void run(){
+                if(!it.rows.isEmpty())it.page.app.invokeLater(new Runnable(){public void run(){
                     if(it.stale())return;
                     for(int j=0;j<it.rows.size();j++){
                         ImageRow row=(ImageRow)it.rows.elementAt(j);
