@@ -38,6 +38,23 @@ public class ReaderCheck {
                 System.out.println(f+" "+items.size());
             }
         }
+        Vector batch=new Vector();
+        for(int i=0;i<70;i++){Note x=new Note();x.id=""+i;batch.addElement(x);}
+        check(Note.append(new Vector(),batch).size()==60);
+        check(Note.parse("{\"ok\":1,\"data\":{\"cards\":[]}}".getBytes("UTF-8"),Note.TRENDS).isEmpty());
+        if(args.length>0&&Files.exists(Paths.get(args[0],"030trends.json"))){
+            String[] files={"trends","hot","find","user1"};
+            int[] modes={Note.TRENDS,Note.POPULAR,Note.TOPIC,Note.POSTS};
+            for(int i=0;i<files.length;i++){
+                Vector posts=Note.parse(Files.readAllBytes(Paths.get(args[0],"030"+files[i]+".json")),modes[i]);
+                check(!posts.isEmpty());
+                Note first=(Note)posts.firstElement();
+                if(i==0)check(first.id.equals("1")&&posts.size()<=50);
+                if(i==1||i==3)check(Note.digits(first.cursor));
+                check(Note.append(posts,posts).size()==posts.size());
+                System.out.println(files[i]+" "+posts.size());
+            }
+        }
         if(args.length>0){
             String[] names={"search","user","feed","comments"};
             for(int i=0;i<4;i++){

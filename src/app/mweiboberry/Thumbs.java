@@ -111,7 +111,7 @@ final class Thumbs {
                     current=null;
                     if(it.stale())continue;
                     if(b==null){
-                        if(!remote){net.offer(it);continue;}
+                        if(!remote){if(!it.page.offline)net.offer(it);continue;}
                         if(failed.size()>=32)failed.removeElementAt(0);
                         failed.addElement(it.key);continue;
                     }

@@ -27,6 +27,18 @@ public class ShelfCheck {
         check(((Note)b.following.firstElement()).avatar.equals("https://tvax4.sinaimg.cn/x.jpg"));
         for(int i=0;i<6;i++)a.remember(""+(30+i),v);
         check(!a.fresh("22")&&a.cached("22").size()==2&&a.fresh("35"));
+        for(int j=0;j<14;j++)b.searched("词"+j);
+        b.searched("词5");b.assign("22",2);Look.spacing=2;b.store();
+        Shelf reopened=new Shelf();Look.spacing=1;reopened.read();
+        check(reopened.history.size()==10&&reopened.history.firstElement().equals("词5"));
+        check(reopened.local("昵称",2,false).size()==2&&reopened.local("昵称",1,false).isEmpty());
+        check(reopened.local("正文",-1,true).size()==1&&Look.spacing==2);
+        check(reopened.group("22")==2);
+        reopened.history.removeAllElements();reopened.store();Shelf clean=new Shelf();clean.read();
+        check(clean.history.size()==0&&clean.group("22")==2);
+        RecordStore.data=new byte[]{10};Shelf broken=new Shelf();broken.read();broken.store();
+        check(broken.locked&&RecordStore.data.length==1);
+        System.out.println("PASS local filter, history, groups, spacing, damaged record protection");
         System.out.println("PASS legacy RMS, merge, avatar, memory eviction");
     }
 }

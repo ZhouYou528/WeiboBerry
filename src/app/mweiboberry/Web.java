@@ -10,6 +10,7 @@ final class Web {
     private static volatile String guest="";
     private volatile FeedSocket socket;
     private volatile boolean cancelled;
+    boolean restricted;
     String failure="";
     volatile String stage="准备连接";
     // One API slot and one media slot. Check out only an exact host match.
@@ -84,6 +85,7 @@ final class Web {
                 else if(s.peer!=null&&(s.peer.certificateIssue!=null||reason==null||reason.startsWith("Internal TLS")||!s.peer.at().equals("T20 ready"))){
                     reason=s.peer.diagnosis();
                 }else if(reason==null||!reason.startsWith("HTTP "))reason="连接中断";
+                if(api&&("HTTP 302".equals(reason)||"HTTP 301".equals(reason)||"HTTP 403".equals(reason)||"HTTP 401".equals(reason)))restricted=true;
                 failure=(post?"访客":api?"微博":host)+"  "+reason;
                 throw error;
             }finally{if(!kept&&s!=null)s.cancel();socket=null;}
@@ -92,7 +94,7 @@ final class Web {
         if(post){
             if(set.indexOf("SUB=")<0)throw new IOException("访客会话不可用");
             guest=set;
-        }else if(api&&!detail&&(type==null||type.toLowerCase().indexOf("json")<0))throw new IOException("微博要求验证，已停止");
+        }else if(api&&!detail&&(type==null||type.toLowerCase().indexOf("json")<0)){restricted=true;throw new IOException("微博要求验证，已停止");}
         return bytes;
     }
     String full(String id)throws Exception{
@@ -101,17 +103,21 @@ final class Web {
         return Note.expanded(request(MOBILE,"/detail/"+id,384*1024),id);
     }
     Vector load(int mode,String value)throws Exception{return load(mode,value,1);}
-    Vector load(int mode,String value,int page)throws Exception{
+    Vector load(int mode,String value,int page)throws Exception{return load(mode,value,page,"");}
+    Vector load(int mode,String value,int page,String cursor)throws Exception{
         if(guest.length()==0)request(VISITOR,"/visitor/genvisitor2",16384);
         String path="/api/container/getIndex?containerid=";
-        if(mode==Note.TOPIC)path+="100103type%3D1%26q%3D"+Note.encode(value)+"&page=1";
+        String next=page>1&&Note.digits(cursor)&&!"0".equals(cursor)?"&since_id="+cursor:"&page="+page;
+        if(mode==Note.TRENDS)path+="106003type%3D25%26t%3D3%26disable_hot%3D1%26filter_type%3Drealtimehot";
+        else if(mode==Note.POPULAR)path+="102803"+next;
+        else if(mode==Note.TOPIC)path+="100103type%3D1%26q%3D"+Note.encode(value)+"&page="+page;
         else if(mode==Note.SEARCH)path+="100103type%3D3%26q%3D"+Note.encode(value)+"&page=1";
         else{
             if(!Note.digits(value))throw new IOException("无效编号");
             if(mode==Note.PROFILE)path+="100505"+value;
             else if(mode==Note.HOT)path="/api/comments/hotflow?id="+value+"&mid="+value+"&max_id_type=0";
             else if(mode==Note.COMMENTS)path="/api/comments/show?id="+value+"&page="+page;
-            else path+="230413"+value+"&page=1&count=20";
+            else path+="230413"+value+next+"&count=20";
         }
         try{
             byte[] raw=request(MOBILE,path,384*1024);

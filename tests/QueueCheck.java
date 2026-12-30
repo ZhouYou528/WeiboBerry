@@ -2,7 +2,7 @@ package app.mweiboberry;
 import java.util.concurrent.*;
 
 class Reader {
-    volatile boolean hidden,closed,away;
+    boolean offline;volatile boolean hidden,closed,away;
     Reader app=this;
     void invokeLater(Runnable r){r.run();}
 }

@@ -3,7 +3,8 @@ import net.rim.device.api.ui.*;
 
 final class Look {
     static volatile boolean night,save;
-    static volatile int size=1,quality=1;
+    static volatile int size=1,quality=1,spacing=1;
+    static int gap(){return 1+spacing*2;}
     static int height(){return 19+size*3;}
     static int paper(){return night?0x15212b:0xffffff;}
     static int selected(){return night?0x233e53:0xe4f3ff;}

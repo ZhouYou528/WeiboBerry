@@ -8,6 +8,71 @@ final class Shelf {
     private Vector[] lists={following,saved,recent};
     volatile String error="";
     final Thumbs thumbs=new Thumbs();
+    final Vector history=new Vector();
+    final java.util.Hashtable groups=new java.util.Hashtable();
+    static final String[] labels={"未分组","特别关注","资讯","兴趣","朋友"};
+    boolean locked;
+    Vector ranks=new Vector(),popular=new Vector();
+    long ranksTime,popularTime;
+    void searched(String term){
+        synchronized(history){
+            history.removeElement(term);history.insertElementAt(term,0);
+            if(history.size()>10)history.removeElementAt(10);
+        }
+    }
+    int group(String uid){
+        Integer i=(Integer)groups.get(uid);
+        return i==null?0:i.intValue();
+    }
+    void assign(String uid,int g){
+        if(g<=0)groups.remove(uid);
+        else if(g<labels.length&&Note.index(following,uid,true)>=0)groups.put(uid,new Integer(g));
+    }
+    Vector local(String term,int group,boolean includeSaved){
+        Vector result=new Vector();
+        String filter=term.trim().toLowerCase();
+        for(int j=0;j<(includeSaved?2:1);j++){
+            Vector src=j==0?recent:saved;
+            for(int i=0;i<src.size();i++){
+                Note n=(Note)src.elementAt(i);
+                if(j==0&&Note.index(following,n.uid,true)<0)continue;
+                if(group>=0&&group(n.uid)!=group)continue;
+                if(filter.length()>0&&n.body.toLowerCase().indexOf(filter)<0&&n.name.toLowerCase().indexOf(filter)<0)continue;
+                if(j==0)result.addElement(n);
+                else{
+                    int existing=Note.index(result,n.id,false);
+                    if(existing<0)result.addElement(n);
+                    else if(n.body.length()>((Note)result.elementAt(existing)).body.length())result.setElementAt(n,existing);
+                }
+            }
+        }
+        return result;
+    }
+    void readExtras(DataInputStream in)throws IOException{
+        if(in.available()==0)return;
+        if(in.readInt()!=0x57423330)throw new IOException();
+        Look.spacing=Math.min(2,in.readUnsignedByte());
+        int count=in.readUnsignedByte();
+        if(count>10)throw new IOException();
+        for(int i=0;i<count;i++)history.addElement(in.readUTF());
+        count=in.readUnsignedByte();
+        if(count>12)throw new IOException();
+        for(int i=0;i<count;i++)assign(in.readUTF(),in.readUnsignedByte());
+    }
+    void writeExtras(DataOutputStream out)throws IOException{
+        out.writeInt(0x57423330);out.writeByte(Look.spacing);
+        synchronized(history){
+            out.writeByte(history.size());
+            for(int i=0;i<history.size();i++)out.writeUTF((String)history.elementAt(i));
+        }
+        synchronized(following){
+            out.writeByte(following.size());
+            for(int i=0;i<following.size();i++){
+                String uid=((Note)following.elementAt(i)).uid;
+                out.writeUTF(uid);out.writeByte(group(uid));
+            }
+        }
+    }
     int changes,theme;
     volatile String readId="";
     volatile boolean initialized;
@@ -85,12 +150,13 @@ final class Shelf {
             if(in.available()>=10&&in.readInt()==0x57423230){
                 Look.size=Math.min(2,in.readUnsignedByte());Look.quality=Math.min(2,in.readUnsignedByte());
                 Look.night=in.readBoolean();Look.save=in.readBoolean();
-                readId=in.readUTF();initialized=Note.digits(readId);
+                readId=in.readUTF();initialized=Note.digits(readId);readExtras(in);
             }
-        }catch(Exception e){error="本地记录读取失败";}
+        }catch(Exception e){locked=true;error="本地记录读取失败，已暂停写入";}
         finally{if(db!=null)try{db.closeRecordStore();}catch(Exception ignore){}}
     }
     synchronized void store(){
+        if(locked)return;
         RecordStore db=null;
         try{
             ByteArrayOutputStream b=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(b);
@@ -115,7 +181,7 @@ final class Shelf {
                 out.writeUTF(uid);out.writeUTF((String)faces.get(uid));
             }
             out.writeInt(0x57423230);out.writeByte(Look.size);out.writeByte(Look.quality);
-            out.writeBoolean(Look.night);out.writeBoolean(Look.save);out.writeUTF(readId);
+            out.writeBoolean(Look.night);out.writeBoolean(Look.save);out.writeUTF(readId);writeExtras(out);
             byte[] data=b.toByteArray();
             db=RecordStore.openRecordStore("wb01",true);
             if(db.getNumRecords()==0)db.addRecord(data,0,data.length);

@@ -115,10 +115,10 @@ final class Tab extends Field {
             if(cmd==Reader.SEARCH){
                 g.drawArc(x,y-10,14,14,0,360);g.drawArc(x+1,y-9,12,12,0,360);
                 g.drawLine(x+12,y+2,x+19,y+9);g.drawLine(x+11,y+2,x+18,y+9);
-            }else if(cmd==Reader.LIST){
+            }else if(cmd==Reader.MINE){
                 g.fillArc(x+5,y-10,10,10,0,360);
                 g.fillRoundRect(x+1,y+1,18,8,8,8);
-            }else if(cmd==Reader.SAVED){
+            }else if(cmd==Reader.SQUARE){
                 g.fillRoundRect(x+3,y-10,14,19,3,3);
                 g.setColor(isFocus()?0x2576aa:Look.inset());
                 g.drawLine(x+6,y-5,x+14,y-5);g.drawLine(x+6,y-1,x+14,y-1);g.setColor(color);

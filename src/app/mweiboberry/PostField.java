@@ -47,7 +47,7 @@ final class PostField extends ImageRow {
             wrap(post.body.substring(0,split),w-left-14,rows>=3?1:2);
             quote=count;wrap(post.body.substring(split+5),w-left-34,quote+2);
         }
-        photoTop=15+bold.getHeight()+count*(body.getHeight()+3)+(quote>=0?18:0);
+        photoTop=15+bold.getHeight()+count*(body.getHeight()+Look.gap())+(quote>=0?18:0);
         setExtent(w,Math.max(face+22,photoTop+rows*(side+5)+small.getHeight()+13));
     }
     protected void drawFocus(Graphics g,boolean on){}
@@ -91,7 +91,7 @@ final class PostField extends ImageRow {
         g.setFont(small);g.setColor(Look.muted());
         g.drawText(post.when,w-tw-12,11,DrawStyle.RIGHT|DrawStyle.ELLIPSIS,tw);
         g.setFont(body);
-        int y=12+bold.getHeight(),lh=body.getHeight()+3;
+        int y=12+bold.getHeight(),lh=body.getHeight()+Look.gap();
         for(int i=0;i<count;i++){
             if(i==quote){
                 g.setColor(Look.inset());g.fillRoundRect(left,y+3,w-left-12,(count-i)*lh+11,8,8);

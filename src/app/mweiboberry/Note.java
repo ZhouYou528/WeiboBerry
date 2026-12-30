@@ -6,6 +6,42 @@ import org.json.me.*;
 
 final class Note {
     String avatar="", id="", uid="", name="", body="", when="", stats="", photo="";
+    String cursor="";
+    // Interpret public rankings locally. Never follow a URL supplied by a card.
+    private static Vector trends(JSONArray cards){
+        Vector list=new Vector();
+        if(cards==null)return list;
+        for(int i=0;i<cards.length();i++){
+            JSONObject section=cards.optJSONObject(i);
+            JSONArray group=section==null?null:section.optJSONArray("card_group");
+            if(group==null)continue;
+            for(int j=0;j<group.length()&&list.size()<50;j++){
+                JSONObject item=group.optJSONObject(j);
+                if(item==null)continue;
+                String key=item.optString("itemid","");
+                int start=key.indexOf("realpos:");
+                if(start<0)continue;
+                int stop=key.indexOf('|',start+8);
+                String rank=key.substring(start+8,stop<0?key.length():stop);
+                String title=plain(item.optString("desc","")).trim();
+                if(!digits(rank)||rank.length()>2||rank.equals("0")||title.length()==0||title.length()>80||index(list,rank,false)>=0)continue;
+                Note n=new Note("",title);n.id=rank;
+                n.stats=clip(plain(item.optString("desc_extr","")),24);
+                list.addElement(n);
+            }
+            if(!list.isEmpty())break;
+        }
+        return list;
+    }
+    static Vector append(Vector existing,Vector incoming){
+        Vector all=new Vector();
+        for(int i=0;i<existing.size();i++)all.addElement(existing.elementAt(i));
+        for(int i=0;i<incoming.size()&&all.size()<60;i++){
+            Note n=(Note)incoming.elementAt(i);
+            if(index(all,n.id,false)<0)all.addElement(n);
+        }
+        return all;
+    }
     String bio="",counts="";
 
     static boolean newer(String a,String b){
@@ -177,7 +213,7 @@ final class Note {
             users(c.optJSONArray("card_group"),v,depth+1);
         }
     }
-    static final int SEARCH=1,PROFILE=2,POSTS=3,COMMENTS=4,TOPIC=5,HOT=6;
+    static final int SEARCH=1,PROFILE=2,POSTS=3,COMMENTS=4,TOPIC=5,HOT=6,TRENDS=7,POPULAR=8;
     static Vector parse(byte[] raw,int mode)throws Exception{
         JSONObject root=new JSONObject(new String(raw,"UTF-8"));
         JSONObject d=mode==HOT?root:root.optJSONObject("data");
@@ -189,6 +225,9 @@ final class Note {
         }
         boolean comment=mode==COMMENTS||mode==HOT;
         JSONArray a=d.optJSONArray(comment?"data":"cards");
+        if(mode==TRENDS)return trends(a);
+        JSONObject info=d.optJSONObject("cardlistInfo");
+        String cursor=info==null?"":info.optString("since_id","");
         if(mode==SEARCH){users(a,v,0);return v;}
         if(a==null)return v;
         Vector items=new Vector();
@@ -227,8 +266,9 @@ final class Note {
                     if(url.startsWith("https://")&&url.length()<512&&url.indexOf('\n')<0)n.photo+=url+"\n";
                 }
             }
-            if(comment){if(index(v,n.id,false)<0)v.addElement(n);}else insert(v,n);
+            if(comment||mode==TOPIC||mode==POPULAR){if(index(v,n.id,false)<0)v.addElement(n);}else insert(v,n);
         }
+        if(!v.isEmpty()&&digits(cursor))((Note)v.firstElement()).cursor=cursor;
         return v;
     }
     static int index(Vector v,String key,boolean person){
